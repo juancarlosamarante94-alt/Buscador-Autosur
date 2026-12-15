@@ -63,3 +63,11 @@ Con agenda.lock exclusivo, se guarda y verifica por SHA-256 el respaldo anterior
 Actualizar las cuatro computadoras a 1.3.2. La carpeta y los archivos siguen necesitando permisos normales de lectura/escritura y el bloqueo compartido. Sistemas conserva el control de esos permisos. Probar carpeta usa el método nuevo con archivos propios. El esquema de los turnos existentes sigue siendo compatible y los datos se conservan.
 
 Las pruebas de Windows reproducen código 5 con una ACL de prueba que deniega cambiar permisos: el método anterior falla y el nuevo permite importar, volver a importar, guardar el respaldo y mantener intacta la ACL. También se simulan interrupciones, respaldos incorrectos y cambios externos para verificar la recuperación y los bloqueos de protección. No se usa la carpeta empresarial real en CI.
+
+
+### Rueda y formato de impresión (1.3.3)
+Las tablas de Agenda, Vehículos, Clientes, Turnero y búsquedas admiten rueda vertical sobre la tabla o sus barras sin cambiar el foco del buscador. Shift + rueda desplaza las columnas; también se admite rueda horizontal. Se respetan líneas o páginas configuradas en Windows y deltas pequeños de ruedas de precisión. El manejo se limita al control bajo el puntero, no actúa sobre formularios deshabilitados por un diálogo y se retira al cerrar la tabla.
+
+Agenda imprime con el formato del Turnero existente: misma cabecera, fecha/hora, cliente/teléfono, vehículo/patente, VIN, motor cuando consta en la base, servicio debajo y casilla de control. La altura inicial es 32 mm, ajustable. Observaciones, kilometraje, asesor y estado provisorio se incorporan al texto del servicio. Las descripciones extensas continúan en otra hoja con los datos del turno repetidos. El Turnero anterior conserva su lector y su impresión.
+
+Las pruebas de Windows verifican mensajes reales de rueda publicados en la cola de la interfaz y mensajes directos, barras propias y nativas, desplazamiento sin foco, Shift, rueda horizontal, acumulación de deltas, límites, tabla vacía, diálogos y liberación de filtros. Para descripciones normales, las imágenes de Agenda se comparan píxel a píxel con las del Turnero original en todas las páginas; se verifica por separado la continuidad de textos largos.
