@@ -25,9 +25,51 @@ public class AgendaEntry {
  public string ImportKey{get{return Branch+"|"+AgendaText.Day(Date)+"|"+Time+"|"+VehicleKey;}}
 }
 public class AgendaReport {public DateTime Date;public string Branch="",Source="";public List<AgendaSlot> Slots=new List<AgendaSlot>();public List<AgendaEntry> Entries=new List<AgendaEntry>();}
+// All shared operations, including recovery, run while holding agenda.lock.
+// Existing files are written through their current handles: their ACLs are not changed.
+public static class AgendaPersistence {
+ public static string Pending(string path){return path+".pendiente";}
+ static byte[] XmlBytes(XDocument xml){using(var stream=new MemoryStream()){xml.Save(stream);return stream.ToArray();}}
+ static string Hash(byte[] bytes){using(var sha=System.Security.Cryptography.SHA256.Create())return BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","");}
+ static byte[] Read(Stream input){input.Position=0;using(var memory=new MemoryStream()){input.CopyTo(memory);return memory.ToArray();}}
+ static void Write(Stream output,byte[] data,Action<string> checkpoint){output.Position=0;int half=data.Length/2;output.Write(data,0,half);if(checkpoint!=null)checkpoint("mitad");output.Write(data,half,data.Length-half);output.SetLength(data.Length);((FileStream)output).Flush(true);}
+ static void Create(string path,byte[] data){using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None)){output.Write(data,0,data.Length);output.Flush(true);}}
+ static void Clean(string path){try{if(File.Exists(path))File.Delete(path);}catch(IOException){}catch(UnauthorizedAccessException){}}
+ static string Acknowledge(string marker){try{File.Delete(marker);return "";}catch(IOException){return "Agenda confirmada; quedó pendiente limpiar el registro de guardado. Revisá permisos antes de otra modificación.";}catch(UnauthorizedAccessException){return "Agenda confirmada; quedó pendiente limpiar el registro de guardado. Revisá permisos antes de otra modificación.";}}
+ static void ValidateXml(byte[] bytes){using(var stream=new MemoryStream(bytes))XDocument.Load(stream);}
+ static bool IsXml(byte[] bytes){try{ValidateXml(bytes);return true;}catch(System.Xml.XmlException){return false;}}
+ public static string Commit(string path,XDocument xml,Action<string> checkpoint=null){string stage="Preparar guardado compartido",resource=path,temporary=path+"."+Guid.NewGuid().ToString("N")+".tmp";string marker=Pending(path),markerTemp=marker+"."+Guid.NewGuid().ToString("N")+".tmp";try{
+  if(File.Exists(marker))throw new IOException("Hay un guardado pendiente. Actualizá la agenda para verificarlo antes de guardar otro cambio.");
+  byte[] next=XmlBytes(xml);if(!File.Exists(path)){if(File.Exists(path+".bak"))throw new IOException("Falta la agenda principal pero existe su respaldo. No se creará una agenda vacía. Revisá "+path+".bak.");stage="Crear agenda nueva";Create(temporary,next);File.Move(temporary,path);return "";}
+  stage="Abrir agenda existente para escritura";
+  using(var current=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){
+   byte[] previous=Read(current);ValidateXml(previous);string before=Hash(previous),after=Hash(next);
+   if(before==after)return "";
+   stage="Guardar respaldo verificado";resource=path+".bak";using(var backup=new FileStream(resource,FileMode.Create,FileAccess.Write,FileShare.None)){backup.Write(previous,0,previous.Length);backup.Flush(true);}if(Hash(File.ReadAllBytes(resource))!=before)throw new IOException("El respaldo no pasó la verificación. La agenda principal no se modificó.");
+   if(checkpoint!=null)checkpoint("respaldo");
+   stage="Crear registro de recuperación";resource=marker;var transaction=new XDocument(new XElement("GuardadoAgenda",new XAttribute("version",1),new XAttribute("before",before),new XAttribute("after",after)));Create(markerTemp,XmlBytes(transaction));File.Move(markerTemp,marker);
+   if(checkpoint!=null)checkpoint("registro");
+   stage="Escribir agenda compartida";resource=path;Write(current,next,checkpoint);
+   if(checkpoint!=null)checkpoint("confirmado");
+   stage="Verificar agenda guardada";if(Hash(Read(current))!=after)throw new IOException("No se pudo confirmar el guardado. El respaldo y el registro de recuperación se conservan; actualizá antes de reintentar.");
+   return Acknowledge(marker);
+  }
+ }catch(AgendaAccessException){throw;}catch(UnauthorizedAccessException ex){throw new AgendaAccessException(stage,resource,ex);}catch(IOException ex){throw new AgendaAccessException(stage,resource,ex);}finally{Clean(temporary);Clean(markerTemp);}}
+ public static string Recover(string path){string marker=Pending(path),backup=path+".bak",stage="Verificar guardado pendiente",resource=marker;try{
+  if(!File.Exists(marker)){if(!File.Exists(path)&&File.Exists(backup))throw new IOException("Falta la agenda principal y existe un respaldo. No se creará una agenda vacía. Revisá "+backup+".");return "";}
+  var record=XDocument.Load(marker).Root;string before=record==null?"":(string)record.Attribute("before"),after=record==null?"":(string)record.Attribute("after");if(record==null||record.Name!="GuardadoAgenda"||(int?)record.Attribute("version")!=1||!System.Text.RegularExpressions.Regex.IsMatch(before??"",@"^[A-F0-9]{64}$")||!System.Text.RegularExpressions.Regex.IsMatch(after??"",@"^[A-F0-9]{64}$"))throw new IOException("El registro de recuperación no es válido. Se conservaron los archivos para revisión.");
+  resource=path;byte[] current=File.Exists(path)?File.ReadAllBytes(path):null;string actual=current==null?"":Hash(current);
+  if(actual==after){ValidateXml(current);string warning=Acknowledge(marker);return warning==""?"Se verificó un guardado que había quedado sin confirmar. Revisá el último turno antes de reintentar.":warning;}
+  if(actual==before){ValidateXml(current);string warning=Acknowledge(marker);return warning==""?"El último guardado se interrumpió antes de modificar la agenda. Podés reintentar.":warning;}
+  if(current!=null&&IsXml(current))throw new IOException("La agenda contiene una versión distinta del guardado pendiente. No se reemplazó. Cerrá las versiones antiguas y revisá la agenda y su respaldo antes de continuar.");
+  stage="Recuperar respaldo verificado";resource=backup;byte[] previous=File.ReadAllBytes(backup);if(Hash(previous)!=before)throw new IOException("El respaldo no corresponde al guardado pendiente. Se conservaron los archivos y no se sobrescribió la agenda.");ValidateXml(previous);
+  resource=path;using(var output=new FileStream(path,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None)){Write(output,previous,null);if(Hash(Read(output))!=before)throw new IOException("No se pudo verificar la recuperación. Se conservó el respaldo.");}
+  string note=Acknowledge(marker);return "Se recuperó la agenda anterior desde el respaldo verificado tras un guardado incompleto. Revisá y reintentá el último cambio."+(note==""?"":" "+note);
+ }catch(AgendaAccessException){throw;}catch(UnauthorizedAccessException ex){throw new AgendaAccessException(stage,resource,ex);}catch(IOException ex){throw new AgendaAccessException(stage,resource,ex);}catch(System.Xml.XmlException ex){throw new AgendaAccessException(stage,resource,ex);}}
+}
 public class AgendaImportResult {public int Added,Updated,Repeated,Slots;public List<string> Conflicts=new List<string>();public override string ToString(){return "Nuevos: "+Added+" · Actualizados: "+Updated+" · Ya existentes: "+Repeated+" · Conflictos: "+Conflicts.Count;}}
 public class AgendaState {
- public List<AgendaSlot> Slots=new List<AgendaSlot>();public List<AgendaEntry> Entries=new List<AgendaEntry>();public Dictionary<string,string> Branches=new Dictionary<string,string>{{"101","Trelew"},{"102","Puerto Madryn"},{"103","Esquel"},{"104","Comodoro Rivadavia"}};public Dictionary<string,List<string>> Templates=new Dictionary<string,List<string>>();public List<string> Audit=new List<string>();public long Generation;public bool Dirty;
+ public List<AgendaSlot> Slots=new List<AgendaSlot>();public List<AgendaEntry> Entries=new List<AgendaEntry>();public Dictionary<string,string> Branches=new Dictionary<string,string>{{"101","Trelew"},{"102","Puerto Madryn"},{"103","Esquel"},{"104","Comodoro Rivadavia"}};public Dictionary<string,List<string>> Templates=new Dictionary<string,List<string>>();public List<string> Audit=new List<string>();public long Generation;public bool Dirty;public string StorageNotice="";
  public AgendaEntry Occupant(string slot){return Entries.FirstOrDefault(e=>e.Active&&e.SlotId==slot);}
  public void EnsureDay(string branch,DateTime date){if(Slots.Any(s=>s.Branch==branch&&s.Date.Date==date.Date))return;List<string> times;if(!Templates.TryGetValue(branch,out times)){if(branch!="101")return;times=DefaultTimes();Templates[branch]=times;}Dirty=true;int ordinal=0;foreach(string time in times)Slots.Add(new AgendaSlot{Id="S"+branch+AgendaText.Day(date)+"-"+(ordinal++),Branch=branch,Date=date.Date,Time=time});}
  public static List<string> DefaultTimes(){var times=new List<string>();foreach(var item in new[]{"08:00|2","08:30|3","08:45|1","09:00|3","09:30|3","10:00|2","10:30|2","11:00|2","11:30|2","12:00|2","15:00|2","15:30|2","16:00|2","16:30|2","17:00|2","17:30|2","18:00|2","18:30|2","19:00|2"}){var p=item.Split('|');for(int i=0;i<Int32.Parse(p[1]);i++)times.Add(p[0]);}return times;}
@@ -39,18 +81,18 @@ public class AgendaState {
 }
 public class AgendaStore {
  public readonly string Root;public AgendaStore(string root){Root=root;}
- T Locked<T>(Func<AgendaState,T> action,bool write){try{if((File.GetAttributes(Root)&FileAttributes.Directory)==0)throw new IOException("La ruta configurada no es una carpeta.");}catch(UnauthorizedAccessException ex){throw new AgendaAccessException("Acceder a carpeta compartida",Root,ex);}catch(IOException ex){throw new AgendaAccessException("Acceder a carpeta compartida",Root,ex);}FileStream gate=null;var deadline=DateTime.UtcNow.AddSeconds(3);while(gate==null){try{gate=new FileStream(Path.Combine(Root,"agenda.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}catch(UnauthorizedAccessException ex){throw new AgendaAccessException("Abrir bloqueo compartido",Path.Combine(Root,"agenda.lock"),ex);}catch(IOException ex){int code=ex.HResult&65535;if(code!=32&&code!=33||DateTime.UtcNow>=deadline)throw new AgendaAccessException("Abrir bloqueo compartido",Path.Combine(Root,"agenda.lock"),ex);Thread.Sleep(80);}}
-  using(gate){string path=Path.Combine(Root,"agenda.xml");var state=AgendaState.Load(path);T result=action(state);if(write||state.Dirty){state.Generation++;AgendaText.Atomic(path,state.Xml());}return result;}
+ FileStream Gate(){try{if((File.GetAttributes(Root)&FileAttributes.Directory)==0)throw new IOException("La ruta configurada no es una carpeta.");}catch(UnauthorizedAccessException ex){throw new AgendaAccessException("Acceder a carpeta compartida",Root,ex);}catch(IOException ex){throw new AgendaAccessException("Acceder a carpeta compartida",Root,ex);}FileStream gate=null;var deadline=DateTime.UtcNow.AddSeconds(3);while(gate==null){try{gate=new FileStream(Path.Combine(Root,"agenda.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}catch(UnauthorizedAccessException ex){throw new AgendaAccessException("Abrir bloqueo compartido",Path.Combine(Root,"agenda.lock"),ex);}catch(IOException ex){int code=ex.HResult&65535;if(code!=32&&code!=33||DateTime.UtcNow>=deadline)throw new AgendaAccessException("Abrir bloqueo compartido",Path.Combine(Root,"agenda.lock"),ex);Thread.Sleep(80);}}return gate;
  }
+ T Locked<T>(Func<AgendaState,T> action,bool write){using(var gate=Gate()){string path=Path.Combine(Root,"agenda.xml");string notice=AgendaPersistence.Recover(path);var state=AgendaState.Load(path);state.StorageNotice=notice;T result=action(state);if(write||state.Dirty){state.Generation++;string warning=AgendaPersistence.Commit(path,state.Xml());if(warning!="")state.StorageNotice=warning;}return result;}}
  public AgendaState LoadDay(string branch,DateTime date){return Locked(s=>{s.EnsureDay(branch,date);return s;},false);}
  public AgendaState Snapshot(){return Locked(s=>s,false);}
  public static string Probe(string root){var lines=new List<string>{"Carpeta: "+root,"Cuenta: "+Environment.UserDomainName+"\\"+Environment.UserName,""};string path=Path.Combine(root,".autosur-prueba-"+Guid.NewGuid().ToString("N")+".xml");try{
-  new AgendaStore(root).Snapshot();lines.Add("OK: abrir el bloqueo compartido y leer la agenda.");
+  using(var gate=new AgendaStore(root).Gate()){string file=Path.Combine(root,"agenda.xml");if(File.Exists(AgendaPersistence.Pending(file)))lines.Add("ATENCIÓN: hay un guardado pendiente. Abrí o actualizá Agenda para verificar su recuperación.");else AgendaState.Load(file);}lines.Add("OK: abrir el bloqueo compartido y leer la agenda.");
   string agenda=Path.Combine(root,"agenda.xml");if(File.Exists(agenda)&&(File.GetAttributes(agenda)&FileAttributes.ReadOnly)!=0)lines.Add("ATENCIÓN: agenda.xml tiene el atributo Solo lectura. Ruta: "+agenda);
-  AgendaText.Atomic(path,new XDocument(new XElement("Prueba",1)));lines.Add("OK: crear archivo de prueba.");
-  AgendaText.Atomic(path,new XDocument(new XElement("Prueba",2)));lines.Add("OK: reemplazar archivo de prueba y crear su respaldo.");
+  AgendaPersistence.Commit(path,new XDocument(new XElement("Prueba",1)));lines.Add("OK: crear archivo de prueba.");
+  string notice=AgendaPersistence.Commit(path,new XDocument(new XElement("Prueba",2)));lines.Add("OK: actualizar archivo existente y crear su respaldo, sin reemplazo de permisos.");if(notice!="")lines.Add(notice);
   if(XDocument.Load(path).Root.Value!="2"||XDocument.Load(path+".bak").Root.Value!="1")throw new IOException("La prueba de reemplazo y respaldo no coincidió.");lines.Add("OK: verificar lectura del archivo nuevo y su respaldo.");
- }catch(Exception ex){lines.Add("FALLÓ LA PRUEBA:\n"+ex.Message);}finally{foreach(string file in new[]{path,path+".bak"})try{if(File.Exists(file))File.Delete(file);}catch(Exception ex){lines.Add("No se pudo eliminar el archivo de prueba: "+file+"\n"+ex.Message);}}
+ }catch(Exception ex){lines.Add("FALLÓ LA PRUEBA:\n"+ex.Message);}finally{foreach(string file in new[]{path,path+".bak",AgendaPersistence.Pending(path)})try{if(File.Exists(file))File.Delete(file);}catch(Exception ex){lines.Add("No se pudo eliminar el archivo de prueba: "+file+"\n"+ex.Message);}}
  lines.Add("\nNo se modificaron los turnos ni los permisos. La prueba de reemplazo usa archivos propios; los permisos de agenda.xml y su respaldo pueden ser distintos. Podés copiar este detalle y enviarlo a Sistemas.");return String.Join(Environment.NewLine,lines.ToArray());}
  public AgendaEntry Save(AgendaEntry draft,int expected,string actor){return Locked(s=>{
   if(String.IsNullOrWhiteSpace(draft.Client)||String.IsNullOrWhiteSpace(draft.Plate))throw new Exception("Completá cliente y patente.");if(!s.Branches.ContainsKey(draft.Branch))throw new Exception("Sucursal desconocida.");if(!new[]{"Provisorio","Confirmado","Ingresado","Finalizado","Cancelado"}.Contains(draft.Status))throw new Exception("Estado inválido.");

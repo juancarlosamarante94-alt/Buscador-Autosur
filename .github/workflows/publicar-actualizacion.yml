@@ -90,6 +90,7 @@ jobs:
             turnero-impresion.png
             turnero-vista-previa.png
       - uses: softprops/action-gh-release@v2
+        if: false
         with:
           tag_name: v${{ env.VERSION }}
           name: Buscador Autosur — App taller v${{ env.VERSION }}
@@ -102,7 +103,11 @@ jobs:
             turnero-impresion.png
             turnero-vista-previa.png
           body: |
-            App taller 1.3.1: diagnóstico de acceso a reportes y agenda compartida.
+            App taller 1.3.2: guardado compartido sin solicitar cambios de permisos.
+            - Evita File.Replace en la agenda compartida; conserva las ACL de los archivos existentes.
+            - Respaldo verificado y recuperación de escrituras interrumpidas bajo el mismo bloqueo de usuarios.
+            - Prueba en Windows con WRITE_DAC denegado: reproducción del código 5 y guardado correcto.
+            - Actualizar las cuatro computadoras antes de continuar con las reservas.
             - Identifica operación, ruta y cuenta de Windows cuando el servidor deniega acceso.
             - Prueba de carpeta: lectura, bloqueo, creación y reemplazo con respaldo sin tocar turnos ni permisos.
             - Lista general con asesor opcional y registro de quién crea o modifica cada turno.
