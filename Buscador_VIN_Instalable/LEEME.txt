@@ -41,3 +41,15 @@ ACTUALIZACION DEL TURNERO
 - Version 1.2.8: el proceso de actualizacion trabaja desde una carpeta temporal para no bloquear la carpeta de instalacion que debe reemplazar.
 
 - Version 1.2.11: instala en una carpeta nueva y cambia el acceso directo solo al completar la compilacion; conserva versiones anteriores y las bases locales.
+
+
+
+AGENDA COMPARTIDA (1.3.0)
+Abrir Agenda > Configurar agenda y comprobar que las cuatro PC usan la misma
+carpeta de red. Escribir quién carga. Importar uno o varios reportes XLS/XLSX
+«Reserva de turnos». Los horarios vacíos son disponibles. Buscar por patente
+para recuperar vehículo y datos de turnos anteriores; buscar cliente si falta.
+Asesor opcional. Reservar, reprogramar o cancelar conservando el historial.
+Vista previa e Imprimir turnero: A4 del día y sucursal, altura de celdas ajustable.
+La red debe estar accesible; sin ella la app no guarda una copia independiente.
+No borrar agenda.xml ni agenda.xml.bak de la carpeta compartida al actualizar.

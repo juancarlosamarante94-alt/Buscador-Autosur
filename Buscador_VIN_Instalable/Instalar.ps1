@@ -67,7 +67,11 @@ try {
     }
     if (!$dataDirectory) { throw "No se encontraron vehiculos.dat y clientes.dat. Para la primera instalacion usa el instalador completo." }
     $sourceCode = (Get-Content -Raw -Encoding UTF8 (Join-Path $source "BuscadorVIN.cs")) + [Environment]::NewLine +
-                  (Get-Content -Raw -Encoding UTF8 (Join-Path $source "Turnero.cs"))
+                  (Get-Content -Raw -Encoding UTF8 (Join-Path $source "Turnero.cs")) + [Environment]::NewLine +
+                  (Get-Content -Raw -Encoding UTF8 (Join-Path $source "AgendaCore.cs")) + [Environment]::NewLine +
+                  (Get-Content -Raw -Encoding UTF8 (Join-Path $source "AgendaImport.cs")) + [Environment]::NewLine +
+                  (Get-Content -Raw -Encoding UTF8 (Join-Path $source "AgendaPrint.cs")) + [Environment]::NewLine +
+                  (Get-Content -Raw -Encoding UTF8 (Join-Path $source "AgendaPage.cs"))
     $version = [regex]::Match($sourceCode, 'AppVersion="([0-9.]+)"').Groups[1].Value
     if (!$version) { throw "No se encontro la version del programa." }
     # Build in its final, unique directory. No old directory is renamed or
@@ -80,7 +84,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $source "icono_autosur.ico") -Destination $destination
     Copy-Item -Path (Join-Path $source "lib\*.dll") -Destination $destination
     $exe = Join-Path $destination "Buscador Autosur.exe"
-    $references = @("System.Windows.Forms", "System.Drawing", "System.Core") +
+    $references = @("System.Windows.Forms", "System.Drawing", "System.Core", "System.Data", "System.Xml", "System.Xml.Linq", "System.IO.Compression", "System.IO.Compression.FileSystem") +
                   @(Get-ChildItem (Join-Path $destination "*.dll") | ForEach-Object FullName)
     Add-Type -TypeDefinition $sourceCode -Language CSharp -ReferencedAssemblies $references -OutputAssembly $exe -OutputType WindowsApplication
     if (!(Test-Path -LiteralPath $exe)) { throw "No se pudo generar la aplicacion nueva." }
@@ -115,3 +119,4 @@ catch {
     }
     exit 1
 }
+

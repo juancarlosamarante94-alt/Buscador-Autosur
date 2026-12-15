@@ -30,3 +30,22 @@ Se trasladaron las mejoras del turnero de App repuestos 1.3.7. La grilla usa bar
 El lector por encabezados incluye recuperación por posición de vehículo para agendas donde las horas quedan fuera de los límites del encabezado. Las pruebas usan un PDF sintético con siete Renault, dos Nissan, un horario vacío, cambios de escala y continuaciones entre páginas. También reproducen cero filas en el lector anterior y comprueban su recuperación. La verificación final con el PDF privado del usuario sigue pendiente; ese archivo no se publica en GitHub.
 
 App taller mantiene Vehículos, Clientes y Turnero y su propio repositorio de actualizaciones. Sus rutas de instalación y bases locales se conservan.
+
+
+
+## Agenda compartida — App taller 1.3.0
+
+La pestaña Agenda es una lista general de turnos. La sucursal inicial es Trelew (101); otras sucursales están separadas por código y toman sus horarios de su primer reporte o de su propia configuración. El asesor es opcional. «Quién carga» identifica al operador declarado y el historial incluye también la cuenta de Windows.
+
+1. En cada computadora, abrir Agenda y revisar Configurar agenda. Las cuatro deben apuntar a la misma carpeta compartida. La ruta predeterminada se configura para el equipo de Trelew; si una unidad de red no está conectada, seleccionar su ruta UNC desde Windows.
+2. Identificar quién carga y elegir fecha/sucursal. La plantilla inicial de Trelew replica las 40 posiciones horarias del reporte suministrado, incluidos horarios simultáneos. Los días sin reporte usan esta plantilla. Se puede editar para días futuros sin mover reservas ya guardadas.
+3. Importar varios XLS/XLSX originales de Autológica «Reserva de turnos». Se lee la fecha del filtro del documento, no la fecha 1900 de las celdas de hora. Las filas vacías representan posiciones disponibles. Los turnos existentes aparecen junto con las reservas manuales.
+4. Buscar patente/vehículo y cliente en los DAT locales. Los vínculos registrados en turnos anteriores permiten reutilizar cliente, vehículo, teléfono y kilometraje. Verificar titular y datos de contacto al reservar; no se inventa una relación cuando las bases no la traen. Los DAT no se modifican.
+5. Crear, editar, reprogramar o cancelar. La cancelación conserva el historial y libera la posición. Un nuevo archivo no borra reservas manuales, observaciones ni cancelaciones. Los casos dudosos de reprogramación u ocupación se muestran para revisión.
+6. Vista previa e Imprimir turnero generan A4 del día/sucursal con todos los turnos activos, aunque la pantalla tenga búsqueda o filtros. Altura ajustable, texto largo con continuidad de páginas y botón Cerrar/Escape en vista previa. Microsoft Print to PDF puede seleccionarse desde el diálogo de impresión de Windows.
+
+La agenda y su respaldo viven en la carpeta compartida (`agenda.xml`, `agenda.xml.bak`). Cada operación de escritura toma un bloqueo exclusivo de archivo, vuelve a leer la versión compartida y verifica horario y revisión antes de guardar con reemplazo atómico. Si otro usuario modificó un turno, no se pisa esa edición. Sin conexión o permisos se muestra el error y no se guarda una copia local que pueda divergir. La app consulta los cambios cada cinco segundos mientras la pestaña está visible. Configuración de carpeta y nombre del operador quedan fuera de las carpetas reemplazables del instalador.
+
+El bloqueo y las pruebas automáticas cubren cuatro operadores simultáneos en Windows; la conectividad y permisos de la carpeta empresarial deben verificarse desde las computadoras del taller. Usar una carpeta de red compartida con semántica de bloqueo de Windows; una carpeta replicada por sincronización no equivale a una única carpeta compartida.
+
+Las pruebas usan reportes binarios XLS y XLSX ficticios, importaciones repetidas, cancelaciones, conflictos, cierres de formulario e impresión multipágina. No se suben reportes, DAT, reservas ni clientes reales a GitHub. El paquete incluye ExcelDataReader 3.8.0 (MIT), recuperado desde NuGet al compilar y copiado al instalador; no exige Excel instalado. La implementación del Turnero anterior conserva sus fuentes.

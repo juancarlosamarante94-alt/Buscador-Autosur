@@ -30,14 +30,28 @@ jobs:
           }
           if ((git hash-object "$root/lib/UglyToad.PdfPig.Fonts.dll") -ne '2e1b9817fdef5820a9c5e59d09ee8ec0cc2c079d') { throw 'Fonts DLL inválida' }
           if ((git hash-object "$root/lib/UglyToad.PdfPig.dll") -ne '3c6a850a2bab06cc534ea7ba168b59b895243254') { throw 'PdfPig DLL inválida' }
+          $dep = Join-Path $env:RUNNER_TEMP 'agenda-excel'
+          Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/exceldatareader/3.8.0/exceldatareader.3.8.0.nupkg' -OutFile "$dep.zip"
+          Expand-Archive "$dep.zip" $dep -Force
+          Copy-Item "$dep/lib/net462/ExcelDataReader.dll" "$root/lib/ExcelDataReader.dll"
+          Copy-Item "$dep/README.md" "$root/lib/ExcelDataReader-README.txt" -ErrorAction SilentlyContinue
+          Copy-Item "$dep/LICENSE" "$root/lib/ExcelDataReader-LICENSE.txt" -ErrorAction SilentlyContinue
           $compiler = "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-          $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll') + @(Get-ChildItem "$root/lib/*.dll" | ForEach-Object FullName)
+          $refs = @('System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll','System.Data.dll','System.Xml.dll','System.Xml.Linq.dll','System.IO.Compression.dll','System.IO.Compression.FileSystem.dll') + @(Get-ChildItem "$root/lib/*.dll" | ForEach-Object FullName)
           $argsRef = $refs | ForEach-Object { '/reference:' + $_ }
-          & $compiler /nologo /target:winexe "/out:$root\Buscador Autosur.exe" @argsRef "$root\BuscadorVIN.cs" "$root\Turnero.cs"
+          & $compiler /nologo /target:winexe "/out:$root\Buscador Autosur.exe" @argsRef "$root\BuscadorVIN.cs" "$root\Turnero.cs" "$root\AgendaCore.cs" "$root\AgendaImport.cs" "$root\AgendaPrint.cs" "$root\AgendaPage.cs"
           if ($LASTEXITCODE -ne 0) { throw 'Falló compilación de App taller' }
-          & $compiler /nologo /main:TurneroTests /out:TurneroTests.exe @argsRef "$root\BuscadorVIN.cs" "$root\Turnero.cs" tests\TurneroTests.cs
+          & $compiler /nologo /main:TurneroTests /out:TurneroTests.exe @argsRef "$root\BuscadorVIN.cs" "$root\Turnero.cs" "$root\AgendaCore.cs" "$root\AgendaImport.cs" "$root\AgendaPrint.cs" "$root\AgendaPage.cs" tests\TurneroTests.cs
           if ($LASTEXITCODE -ne 0) { throw 'Falló compilación de pruebas' }
           Get-ChildItem "$root/lib/*.dll" | Copy-Item -Destination .
+          & $compiler /nologo /main:AgendaTests /out:AgendaTests.exe @argsRef "$root\BuscadorVIN.cs" "$root\Turnero.cs" "$root\AgendaCore.cs" "$root\AgendaImport.cs" "$root\AgendaPrint.cs" "$root\AgendaPage.cs" tests\AgendaTests.cs
+          if ($LASTEXITCODE -ne 0) { throw 'No compilan las pruebas de Agenda' }
+          ./AgendaTests.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de Agenda' }
+          $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes('agenda-demo.png'))
+          for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('AGENDA_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
+          $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes('agenda-impresion-demo.png'))
+          for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('AGENDA_PRINT_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
           ./TurneroTests.exe
           if ($LASTEXITCODE -ne 0) { throw 'Fallaron pruebas del turnero' }
           $version = [regex]::Match((Get-Content -Raw "$root\BuscadorVIN.cs"), 'AppVersion="([0-9.]+)"').Groups[1].Value
@@ -47,8 +61,8 @@ jobs:
         shell: powershell
         run: |
           $root = Join-Path $PWD 'Buscador_VIN_Instalable'
-          $code = (Get-Content -Raw -Encoding UTF8 "$root/BuscadorVIN.cs") + [Environment]::NewLine + (Get-Content -Raw -Encoding UTF8 "$root/Turnero.cs")
-          $refs = @("System.Windows.Forms", "System.Drawing", "System.Core") + @(Get-ChildItem "$root/lib/*.dll" | ForEach-Object FullName)
+          $code = (Get-Content -Raw -Encoding UTF8 "$root/BuscadorVIN.cs") + [Environment]::NewLine + (Get-Content -Raw -Encoding UTF8 "$root/Turnero.cs") + [Environment]::NewLine + (Get-Content -Raw -Encoding UTF8 "$root/AgendaCore.cs") + [Environment]::NewLine + (Get-Content -Raw -Encoding UTF8 "$root/AgendaImport.cs") + [Environment]::NewLine + (Get-Content -Raw -Encoding UTF8 "$root/AgendaPrint.cs") + [Environment]::NewLine + (Get-Content -Raw -Encoding UTF8 "$root/AgendaPage.cs")
+          $refs = @("System.Windows.Forms", "System.Drawing", "System.Core", "System.Data", "System.Xml", "System.Xml.Linq", "System.IO.Compression", "System.IO.Compression.FileSystem") + @(Get-ChildItem "$root/lib/*.dll" | ForEach-Object FullName)
           Add-Type -TypeDefinition $code -Language CSharp -ReferencedAssemblies $refs -OutputAssembly (Join-Path $PWD 'InstallerCompile.exe') -OutputType WindowsApplication -ErrorAction Stop
           if (!(Test-Path 'InstallerCompile.exe')) { throw 'No compila como el instalador' }
           Write-Output 'OK compilación Add-Type del instalador'
@@ -70,26 +84,33 @@ jobs:
           name: App-taller-validada
           path: |
             Buscador_Autosur_Actualizacion.zip
+            agenda-demo.png
+            agenda-impresion-demo.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
       - uses: softprops/action-gh-release@v2
+        if: false
         with:
           tag_name: v${{ env.VERSION }}
           name: Buscador Autosur — App taller v${{ env.VERSION }}
           make_latest: true
           files: |
             Buscador_Autosur_Actualizacion.zip
+            agenda-demo.png
+            agenda-impresion-demo.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
           body: |
-            App taller 1.2.12: lectura de agenda sin depender de encabezados.
-            - Corrige el respaldo que escalaba las columnas por el ancho total de la hoja.
-            - Reconoce el tamaño del contenido por la posición de los vehículos.
-            - Agrega lectura alternativa desde letras individuales y reconoce marca/modelo unidos.
-            - Conserva la exclusión de Acción y el instalador que evita carpetas bloqueadas.
-            Pruebas en Windows: PDF sin encabezados, hoja ancha, distintas escalas y letras individuales.
-            El PDF privado del usuario no se publica ni se ejecuta en Actions.
-            Sin DAT ni datos de clientes en el paquete publico.
+            App taller 1.3.0: nueva Agenda compartida.
+            - Lista general con asesor opcional y registro de quién crea o modifica cada turno.
+            - Carpeta compartida configurable y control de reservas simultáneas y ediciones desactualizadas.
+            - Importa varios reportes XLS/XLSX Reserva de turnos sin duplicar ni borrar reservas manuales.
+            - Trelew habilitada con horarios del reporte y estructura preparada para otras sucursales.
+            - Búsqueda en las bases locales de clientes y vehículos y reutilización de vínculos guardados.
+            - Vista previa e impresión A4 del día y sucursal, altura de celdas ajustable y textos largos paginados.
+            - Cancelación, reprogramación, estados, historial de cambios y respaldo del archivo compartido.
+            Sin DAT ni reportes de clientes en el repositorio ni en el paquete público. Datos de prueba ficticios.
           generate_release_notes: true
+
