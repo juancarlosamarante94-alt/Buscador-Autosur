@@ -49,3 +49,7 @@ La agenda y su respaldo viven en la carpeta compartida (`agenda.xml`, `agenda.xm
 El bloqueo y las pruebas automáticas cubren cuatro operadores simultáneos en Windows; la conectividad y permisos de la carpeta empresarial deben verificarse desde las computadoras del taller. Usar una carpeta de red compartida con semántica de bloqueo de Windows; una carpeta replicada por sincronización no equivale a una única carpeta compartida.
 
 Las pruebas usan reportes binarios XLS y XLSX ficticios, importaciones repetidas, cancelaciones, conflictos, cierres de formulario e impresión multipágina. No se suben reportes, DAT, reservas ni clientes reales a GitHub. El paquete incluye ExcelDataReader 3.8.0 (MIT), recuperado desde NuGet al compilar y copiado al instalador; no exige Excel instalado. La implementación del Turnero anterior conserva sus fuentes.
+
+
+### Diagnóstico de acceso a la agenda (1.3.1)
+Los errores de lectura de reportes y de acceso al archivo compartido identifican la operación, la ruta, la cuenta de Windows y el código del sistema. Configurar agenda > Probar carpeta comprueba bloqueo, lectura, creación y reemplazo con respaldo usando archivos de prueba propios. No cambia permisos ni desactiva la protección del servidor. Un permiso para crear archivos no acredita permiso para reemplazar archivos existentes. Si el servidor deniega el acceso, Sistemas debe revisar los permisos de Modificar de los cuatro usuarios en la carpeta y en los archivos indicados. La prueba distingue archivos propios de los permisos particulares de la agenda y su respaldo.

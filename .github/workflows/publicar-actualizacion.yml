@@ -102,7 +102,9 @@ jobs:
             turnero-impresion.png
             turnero-vista-previa.png
           body: |
-            App taller 1.3.0: nueva Agenda compartida.
+            App taller 1.3.1: diagnóstico de acceso a reportes y agenda compartida.
+            - Identifica operación, ruta y cuenta de Windows cuando el servidor deniega acceso.
+            - Prueba de carpeta: lectura, bloqueo, creación y reemplazo con respaldo sin tocar turnos ni permisos.
             - Lista general con asesor opcional y registro de quién crea o modifica cada turno.
             - Carpeta compartida configurable y control de reservas simultáneas y ediciones desactualizadas.
             - Importa varios reportes XLS/XLSX Reserva de turnos sin duplicar ni borrar reservas manuales.
