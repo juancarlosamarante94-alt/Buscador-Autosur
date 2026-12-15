@@ -90,7 +90,6 @@ jobs:
             turnero-impresion.png
             turnero-vista-previa.png
       - uses: softprops/action-gh-release@v2
-        if: false
         with:
           tag_name: v${{ env.VERSION }}
           name: Buscador Autosur — App taller v${{ env.VERSION }}
