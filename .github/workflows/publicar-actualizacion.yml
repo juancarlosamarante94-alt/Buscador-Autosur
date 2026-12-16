@@ -52,6 +52,8 @@ jobs:
           for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('AGENDA_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
           $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes('agenda-impresion-demo.png'))
           for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('AGENDA_PRINT_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
+          $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes('agenda-cabeceras-largas.png'))
+          for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('AGENDA_LONG_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
           & $compiler /nologo /main:WheelTests /out:WheelTests.exe @argsRef "$root\BuscadorVIN.cs" "$root\Turnero.cs" "$root\AgendaCore.cs" "$root\AgendaImport.cs" "$root\AgendaPrint.cs" "$root\AgendaPage.cs" tests\WheelTests.cs
           if ($LASTEXITCODE -ne 0) { throw 'No compilan las pruebas de rueda' }
           ./WheelTests.exe
@@ -90,10 +92,12 @@ jobs:
             Buscador_Autosur_Actualizacion.zip
             agenda-demo.png
             agenda-impresion-demo.png
+            agenda-cabeceras-largas.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
       - uses: softprops/action-gh-release@v2
+        if: false
         with:
           tag_name: v${{ env.VERSION }}
           name: Buscador Autosur — App taller v${{ env.VERSION }}
@@ -102,11 +106,17 @@ jobs:
             Buscador_Autosur_Actualizacion.zip
             agenda-demo.png
             agenda-impresion-demo.png
+            agenda-cabeceras-largas.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
           body: |
-            App taller 1.3.3: rueda del mouse e impresión de Agenda con formato del Turnero.
+            App taller 1.3.4: impresión de Agenda con cabeceras adaptadas al texto.
+            - Cliente, modelo y patente de varias líneas se imprimen completos.
+            - VIN y motor se ubican después del modelo; trabajo y observaciones debajo de la cabecera.
+            - Conserva formato habitual A4, altura mínima ajustable y continuidad de servicios largos.
+            - Imprimir no cambia, elimina ni reinterpreta datos de la agenda compartida.
+            - Pruebas con datos ficticios de cabeceras largas y equivalencia del formato habitual con Turnero.
             - Rueda vertical sobre las tablas y sus barras sin seleccionar filas ni cambiar el foco.
             - Shift + rueda para columnas y soporte de rueda horizontal.
             - Agenda imprime con el formato del Turnero existente, altura ajustable y continuación de textos largos.
