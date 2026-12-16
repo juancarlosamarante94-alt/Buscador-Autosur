@@ -20,6 +20,9 @@ jobs:
           $tracked = @(git ls-files | Where-Object { $_ -match '(?i)\.dat$' })
           $historical = @(git rev-list --objects --all | Where-Object { $_ -match '(?i)\.dat$' })
           if ($tracked.Count -gt 0 -or $historical.Count -gt 0) { throw 'No publicar bases DAT' }
+      - name: Verificar copia exacta del Turnero de Repuestos
+        shell: pwsh
+        run: ./tests/VerifyTurneroCopy.ps1
       - name: Reconstruir dependencias y compilar
         shell: pwsh
         run: |
@@ -60,8 +63,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de rueda' }
           ./TurneroTests.exe
           if ($LASTEXITCODE -ne 0) { throw 'Fallaron pruebas del turnero' }
-          $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes('turnero-cabeceras-largas.png'))
-          for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('TURNERO_LONG_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
           $version = [regex]::Match((Get-Content -Raw "$root\BuscadorVIN.cs"), 'AppVersion="([0-9.]+)"').Groups[1].Value
           if (!$version) { throw 'Falta versión' }
           "VERSION=$version" >> $env:GITHUB_ENV
@@ -95,11 +96,11 @@ jobs:
             agenda-demo.png
             agenda-impresion-demo.png
             agenda-cabeceras-largas.png
-            turnero-cabeceras-largas.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
       - uses: softprops/action-gh-release@v2
+        if: false
         with:
           tag_name: v${{ env.VERSION }}
           name: Buscador Autosur — App taller v${{ env.VERSION }}
@@ -109,33 +110,17 @@ jobs:
             agenda-demo.png
             agenda-impresion-demo.png
             agenda-cabeceras-largas.png
-            turnero-cabeceras-largas.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
           body: |
-            App taller 1.3.4: impresión de Agenda y Turnero con cabeceras adaptadas al texto.
-            - Cliente, modelo y patente de varias líneas se imprimen completos.
-            - VIN y motor se ubican después del modelo; trabajo y observaciones debajo de la cabecera.
-            - Conserva formato habitual A4, altura mínima ajustable y continuidad de servicios largos.
-            - Imprimir no cambia, elimina ni reinterpreta datos de la agenda compartida.
-            - Pruebas con datos ficticios de cabeceras largas y equivalencia del formato habitual con Turnero.
-            - Rueda vertical sobre las tablas y sus barras sin seleccionar filas ni cambiar el foco.
-            - Shift + rueda para columnas y soporte de rueda horizontal.
-            - Agenda imprime con el formato del Turnero existente, altura ajustable y continuación de textos largos.
-            - Evita File.Replace en la agenda compartida; conserva las ACL de los archivos existentes.
-            - Respaldo verificado y recuperación de escrituras interrumpidas bajo el mismo bloqueo de usuarios.
-            - Prueba en Windows con WRITE_DAC denegado: reproducción del código 5 y guardado correcto.
-            - Actualizar las cuatro computadoras antes de continuar con las reservas.
-            - Identifica operación, ruta y cuenta de Windows cuando el servidor deniega acceso.
-            - Prueba de carpeta: lectura, bloqueo, creación y reemplazo con respaldo sin tocar turnos ni permisos.
-            - Lista general con asesor opcional y registro de quién crea o modifica cada turno.
-            - Carpeta compartida configurable y control de reservas simultáneas y ediciones desactualizadas.
-            - Importa varios reportes XLS/XLSX Reserva de turnos sin duplicar ni borrar reservas manuales.
-            - Trelew habilitada con horarios del reporte y estructura preparada para otras sucursales.
-            - Búsqueda en las bases locales de clientes y vehículos y reutilización de vínculos guardados.
-            - Vista previa e impresión A4 del día y sucursal, altura de celdas ajustable y textos largos paginados.
-            - Cancelación, reprogramación, estados, historial de cambios y respaldo del archivo compartido.
-            Sin DAT ni reportes de clientes en el repositorio ni en el paquete público. Datos de prueba ficticios.
+            App taller 1.3.5: pestaña Turnero copiada de App repuestos.
+            - Mismo lector de PDF, separación de columnas, selección Renault y exclusión de Acción.
+            - Misma vista previa, impresión, exportación PDF, fuentes, márgenes y altura inicial de 32 mm.
+            - Misma búsqueda de motor por VIN en la base local.
+            - Copia verificada por SHA-256 contra el módulo de Repuestos (commit a316e4e81087106f36791d90f73183b969b8ee83).
+            - Pruebas de PDF, paginación y vista previa tomadas de la implementación de Repuestos.
+            - Agenda y sus datos se conservan; no se modifica App repuestos ni Surisan.
+            Sin bases DAT ni reportes comerciales en el repositorio o paquete público.
           generate_release_notes: true
 

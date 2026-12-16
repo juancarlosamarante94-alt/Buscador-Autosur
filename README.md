@@ -77,3 +77,9 @@ Las pruebas de Windows verifican mensajes reales de rueda publicados en la cola 
 Las pestañas Agenda y Turnero comparten el cálculo de cabeceras. La cabecera de cada turno se adapta al largo del cliente, teléfono, modelo y patente. El VIN y el motor se ubican debajo del modelo completo; el trabajo y las observaciones comienzan después de todos los datos de cabecera. Se conserva el formato A4, las fuentes, las posiciones normales y la altura mínima ajustable del Turnero. Los textos extensos de servicio siguen en la página siguiente. Imprimir no modifica ni reorganiza los datos guardados. Si un campo Modelo ya contiene servicios en la agenda de origen, se imprime tal como está para no inferir ni perder información.
 
 Pruebas con datos ficticios: modelos y clientes de varias líneas completos, separación de cabecera/servicio, paginación y comparación del formato habitual con Turnero.
+
+## Turnero de Repuestos en App taller — 1.3.5
+
+La pestaña Turnero usa la misma implementación que App repuestos, tomada de `Buscador-Autosur-Objetivos` en el commit `a316e4e81087106f36791d90f73183b969b8ee83`: lectura de PDF, límites de columnas y exclusión de Acción, selección Renault, datos del cliente/vehículo, motor por VIN, vista previa, impresión, exportación PDF, márgenes, fuentes y altura inicial de 32 mm. Solo se adapta el nombre del tema visual a la clase ya existente en App taller; su estilo es equivalente. Un control SHA-256 verifica que el módulo copiado no tenga otras diferencias.
+
+La pestaña Agenda conserva su implementación y sus datos. No se cambia App repuestos ni Surisan. Las pruebas nativas usan las mismas agendas PDF ficticias del Turnero de Repuestos y comprueban lectura, separación de campos, exclusión de Acción/Nissan, paginación, altura ajustable, navegación y cierre de vista previa.

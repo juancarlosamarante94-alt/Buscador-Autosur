@@ -55,3 +55,5 @@ La red debe estar accesible; sin ella la app no guarda una copia independiente.
 No borrar agenda.xml ni agenda.xml.bak de la carpeta compartida al actualizar.
 
 1.3.4: Agenda adapta la cabecera al largo de cliente y modelo, sin recortar ni superponer VIN, motor y trabajo. No modifica los datos de los turnos.
+
+1.3.5: pestaña Turnero copiada de App repuestos: mismo lector PDF, columnas, vista previa y formato de impresion. Agenda y sus datos se conservan.
