@@ -74,6 +74,6 @@ Las pruebas de Windows verifican mensajes reales de rueda publicados en la cola 
 
 ## Impresión de Agenda 1.3.4
 
-La cabecera de cada turno se adapta al largo del cliente, teléfono, modelo y patente. El VIN y el motor se ubican debajo del modelo completo; el trabajo y las observaciones comienzan después de todos los datos de cabecera. Se conserva el formato A4, las fuentes, las posiciones normales y la altura mínima ajustable del Turnero. Los textos extensos de servicio siguen en la página siguiente. Imprimir no modifica ni reorganiza los datos guardados. Si un campo Modelo ya contiene servicios en la agenda de origen, se imprime tal como está para no inferir ni perder información.
+Las pestañas Agenda y Turnero comparten el cálculo de cabeceras. La cabecera de cada turno se adapta al largo del cliente, teléfono, modelo y patente. El VIN y el motor se ubican debajo del modelo completo; el trabajo y las observaciones comienzan después de todos los datos de cabecera. Se conserva el formato A4, las fuentes, las posiciones normales y la altura mínima ajustable del Turnero. Los textos extensos de servicio siguen en la página siguiente. Imprimir no modifica ni reorganiza los datos guardados. Si un campo Modelo ya contiene servicios en la agenda de origen, se imprime tal como está para no inferir ni perder información.
 
 Pruebas con datos ficticios: modelos y clientes de varias líneas completos, separación de cabecera/servicio, paginación y comparación del formato habitual con Turnero.

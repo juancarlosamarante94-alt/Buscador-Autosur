@@ -60,6 +60,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Fallaron las pruebas de rueda' }
           ./TurneroTests.exe
           if ($LASTEXITCODE -ne 0) { throw 'Fallaron pruebas del turnero' }
+          $image = [Convert]::ToBase64String([IO.File]::ReadAllBytes('turnero-cabeceras-largas.png'))
+          for ($i=0; $i -lt $image.Length; $i+=4000) { Write-Output ('TURNERO_LONG_BASE64:' + $image.Substring($i,[Math]::Min(4000,$image.Length-$i))) }
           $version = [regex]::Match((Get-Content -Raw "$root\BuscadorVIN.cs"), 'AppVersion="([0-9.]+)"').Groups[1].Value
           if (!$version) { throw 'Falta versión' }
           "VERSION=$version" >> $env:GITHUB_ENV
@@ -93,6 +95,7 @@ jobs:
             agenda-demo.png
             agenda-impresion-demo.png
             agenda-cabeceras-largas.png
+            turnero-cabeceras-largas.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
@@ -107,11 +110,12 @@ jobs:
             agenda-demo.png
             agenda-impresion-demo.png
             agenda-cabeceras-largas.png
+            turnero-cabeceras-largas.png
             turnero-pantalla.png
             turnero-impresion.png
             turnero-vista-previa.png
           body: |
-            App taller 1.3.4: impresión de Agenda con cabeceras adaptadas al texto.
+            App taller 1.3.4: impresión de Agenda y Turnero con cabeceras adaptadas al texto.
             - Cliente, modelo y patente de varias líneas se imprimen completos.
             - VIN y motor se ubican después del modelo; trabajo y observaciones debajo de la cabecera.
             - Conserva formato habitual A4, altura mínima ajustable y continuidad de servicios largos.
